@@ -1,0 +1,35 @@
+# Build outputs
+**/bin/
+**/obj/
+
+# Visual Studio artifacts
+.vs/
+*.suo
+*.user
+*.userosscache
+*.rsuser
+*.sln.docstates
+
+# IDE settings
+.idea/
+.vscode/
+
+# NuGet
+packages/
+*.nupkg
+project.lock.json
+
+# Logs and temp
+*.log
+*.tlog
+*.cache
+*.tmp
+*.bak
+~$*
+
+# OS junk
+Thumbs.db
+.DS_Store
+
+# ASP.NET user secrets
+secrets.json
