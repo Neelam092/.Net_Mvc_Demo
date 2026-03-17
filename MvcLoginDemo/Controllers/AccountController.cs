@@ -1,5 +1,7 @@
-using Microsoft.AspNetCore.Mvc;
+using System;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MvcLoginDemo.Models;
 using MvcLoginDemo.ViewModels;
@@ -10,10 +12,12 @@ namespace MvcLoginDemo.Controllers
     public class AccountController : Controller
     {
         private readonly ApplicationDbContext _dbContext;
+        private readonly IPasswordHasher<User> _passwordHasher;
 
-        public AccountController(ApplicationDbContext dbContext)
+        public AccountController(ApplicationDbContext dbContext, IPasswordHasher<User> passwordHasher)
         {
             _dbContext = dbContext;
+            _passwordHasher = passwordHasher;
         }
 
         [HttpGet]
@@ -51,9 +55,10 @@ namespace MvcLoginDemo.Controllers
             var user = new User
             {
                 Username = normalizedUsername,
-                Email = normalizedEmail,
-                Password = model.Password
+                Email = normalizedEmail
             };
+
+            user.Password = _passwordHasher.HashPassword(user, model.Password);
 
             _dbContext.Users.Add(user);
             await _dbContext.SaveChangesAsync();
@@ -86,10 +91,25 @@ namespace MvcLoginDemo.Controllers
             var user = await _dbContext.Users
                 .FirstOrDefaultAsync(u => u.Username == model.Username.Trim());
 
-            if (user == null || user.Password != model.Password)
+            if (user == null)
             {
                 ModelState.AddModelError(string.Empty, "Invalid username or password.");
                 return View(model);
+            }
+
+            var storedPassword = user.Password ?? string.Empty;
+            var verificationResult = _passwordHasher.VerifyHashedPassword(user, storedPassword, model.Password);
+
+            if (verificationResult == PasswordVerificationResult.Failed)
+            {
+                ModelState.AddModelError(string.Empty, "Invalid username or password.");
+                return View(model);
+            }
+
+            if (verificationResult == PasswordVerificationResult.SuccessRehashNeeded)
+            {
+                user.Password = _passwordHasher.HashPassword(user, model.Password);
+                await _dbContext.SaveChangesAsync();
             }
 
             HttpContext.Session.SetInt32("UserId", user.Id);
@@ -139,6 +159,33 @@ namespace MvcLoginDemo.Controllers
                 .ToListAsync();
 
             return View(users);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> UserRegistrationTrend()
+        {
+            if (!IsLoggedIn())
+            {
+                return Unauthorized();
+            }
+
+            var data = await _dbContext.Users
+                .GroupBy(u => u.CreatedAtUtc.Date)
+                .OrderBy(g => g.Key)
+                .Select(g => new
+                {
+                    Date = g.Key,
+                    Count = g.Count()
+                })
+                .ToListAsync();
+
+            var payload = data.Select(d => new
+            {
+                date = d.Date.ToString("yyyy-MM-dd"),
+                count = d.Count
+            });
+
+            return Json(payload);
         }
 
         private bool IsLoggedIn() => HttpContext.Session.GetInt32("UserId") != null;

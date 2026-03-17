@@ -18,7 +18,7 @@ namespace MvcLoginDemo.Models
 
         [Required]
         [DataType(DataType.Password)]
-        [StringLength(256, MinimumLength = 6)]
+        [StringLength(512, MinimumLength = 6)]
         public string Password { get; set; } = string.Empty;
 
         public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
